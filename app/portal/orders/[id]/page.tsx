@@ -1,0 +1,9 @@
+import { auth } from '@/lib/auth'
+import { headers } from 'next/headers'
+import { redirect, notFound } from 'next/navigation'
+import { db } from '@/lib/db'
+import { orders } from '@/lib/db/schema'
+import { and, eq } from 'drizzle-orm'
+import Link from 'next/link'
+
+export default async function OrderDetail({ params }: { params: Promise<{ id: string }> }) { const session = await auth.api.getSession({ headers: await headers() }); if (!session?.user) redirect('/sign-in'); const { id } = await params; const found = await db.select().from(orders).where(and(eq(orders.id, Number(id)), eq(orders.userId, session.user.id))).limit(1); if (!found[0]) notFound(); const order = found[0]; const steps = ['Received', 'In progress', 'Review', 'Complete']; const active = Math.max(0, steps.indexOf(order.status)); return <main className="portal-screen"><header className="portal-header"><Link href="/portal" className="brand-lockup"><span className="brand-mark">N</span><span>Northstar<br /><small>Academic</small></span></Link><Link href="/portal">← Back to portal</Link></header><section className="order-detail"><span className="eyebrow">Order #{String(order.id).padStart(3, '0')} / {order.service}</span><h1>{order.title}</h1><div className="detail-status"><strong>{order.status}</strong><span>We keep you updated at every milestone.</span></div><div className="progress-track">{steps.map((step, index) => <div className={index <= active ? 'progress-step active' : 'progress-step'} key={step}><span>{index + 1}</span><strong>{step}</strong>{index < steps.length - 1 && <i />}</div>)}</div><div className="detail-grid"><div><span className="eyebrow">Project notes</span><p>{order.notes || 'Your specialist will add project notes and next steps here.'}</p></div><div><span className="eyebrow">Estimated investment</span><strong className="detail-price">${(order.amount / 100).toFixed(2)}</strong></div></div></section></main> }
